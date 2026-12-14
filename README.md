@@ -12,7 +12,7 @@ A demonstration Veeva CLM presentation and an approved email template, built on 
 
 ## Run
 
-Needs Node.js 20 or later and the `zip` command. There is no install step.
+Needs Node.js 20 or later and the `zip`, `unzip` and `zipinfo` commands. CI runs the tests on Node 22. There is no install step.
 
 ```sh
 npm test          # checks, tracking calls and a real build into a temporary folder

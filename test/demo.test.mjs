@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -63,6 +63,32 @@ test('the email checks catch a missing unsubscribe link, a missing token and a s
   assert.ok(emailProblems(good.replace('{{unsubscribe_product_link}}', '#')).some((p) => p.includes('unsubscribe')));
   assert.ok(emailProblems(good.replace('{{customText}}', '')).some((p) => p.includes('customText')));
   assert.ok(emailProblems(good.replace('</body>', '<script>1</script></body>')).some((p) => p.includes('script')));
+});
+
+test('every remaining slide rule has a test that breaks it', () => {
+  const good = read('presentation/home/index.html');
+  assert.ok(slideProblems(good.replace('width=1024', 'width=device-width')).some((p) => p.includes('viewport')));
+  assert.ok(slideProblems(good.replace(' data-slide="home"', '')).some((p) => p.includes('data-slide')));
+  assert.ok(slideProblems(good.replace('</main>', '<img src="a.png"></main>')).some((p) => p.includes('alt')));
+});
+
+test('every remaining email rule has a test that breaks it', () => {
+  const good = read('email/approved-email.html');
+  assert.ok(emailProblems(good.replace('{{userName}}', '')).some((p) => p.includes('userName')));
+  assert.ok(emailProblems(good.replace('{{insertEmailFragment}}', '')).some((p) => p.includes('insertEmailFragment')));
+  assert.ok(emailProblems(good.replace('</head>', '<link rel="stylesheet" href="a.css"></head>')).some((p) => p.includes('stylesheet')));
+  assert.ok(emailProblems(good.replaceAll('width="600"', 'width="700"')).some((p) => p.includes('600')));
+  assert.ok(emailProblems(good.replace('</body>', '<img src="a.png"></body>')).some((p) => p.includes('alt')));
+});
+
+test('a failing email stops the build before any slide is zipped', () => {
+  const base = mkdtempSync(join(tmpdir(), 'clm-base-'));
+  cpSync(new URL('../presentation', import.meta.url), join(base, 'presentation'), { recursive: true });
+  mkdirSync(join(base, 'email'));
+  writeFileSync(join(base, 'email', 'approved-email.html'), read('email/approved-email.html').replace('{{unsubscribe_product_link}}', '#'));
+  const out = mkdtempSync(join(tmpdir(), 'clm-out-'));
+  assert.throws(() => build(out, base), /email/);
+  assert.deepEqual(readdirSync(out), []);
 });
 
 test('the build writes one zip per key message with index.html at its root', () => {

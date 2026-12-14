@@ -7,12 +7,16 @@ import { SLIDES, emailProblems, slideProblems } from '../src/checks.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PRESENTATION = 'LUM_EN_DEMO_2026';
 
-export function build(outDir = join(root, 'dist')) {
+export function build(outDir = join(root, 'dist'), base = root) {
+  const email = readFileSync(join(base, 'email', 'approved-email.html'), 'utf8');
+  const emailIssues = emailProblems(email);
+  if (emailIssues.length) throw new Error(`email: ${emailIssues.join('; ')}`);
+
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
 
   for (const slide of SLIDES) {
-    const source = join(root, 'presentation', slide);
+    const source = join(base, 'presentation', slide);
     const html = readFileSync(join(source, 'index.html'), 'utf8');
     const problems = slideProblems(html);
     if (problems.length) throw new Error(`${slide}: ${problems.join('; ')}`);
@@ -22,14 +26,11 @@ export function build(outDir = join(root, 'dist')) {
     mkdirSync(stage, { recursive: true });
     writeFileSync(join(stage, 'index.html'), html.replaceAll('../shared/', 'shared/'));
     cpSync(join(source, 'thumb.png'), join(stage, 'thumb.png'));
-    cpSync(join(root, 'presentation', 'shared'), join(stage, 'shared'), { recursive: true });
+    cpSync(join(base, 'presentation', 'shared'), join(stage, 'shared'), { recursive: true });
     execFileSync('zip', ['-r', '-X', '-q', join(outDir, `${PRESENTATION}_${slide}.zip`), '.'], { cwd: stage });
   }
   rmSync(join(outDir, '.stage'), { recursive: true, force: true });
 
-  const email = readFileSync(join(root, 'email', 'approved-email.html'), 'utf8');
-  const emailIssues = emailProblems(email);
-  if (emailIssues.length) throw new Error(`email: ${emailIssues.join('; ')}`);
   mkdirSync(join(outDir, 'email'), { recursive: true });
   writeFileSync(join(outDir, 'email', 'approved-email.html'), email);
   return SLIDES.map((slide) => `${PRESENTATION}_${slide}.zip`);
